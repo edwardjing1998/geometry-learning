@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Missing Angle Lesson{% endblock %}
+{% block content %}
+<section class="lesson">
+  <span class="eyebrow">GUIDED LESSON · ABOUT 5 MINUTES</span>
+  <h1>Find the missing angle X</h1>
+  <p class="question">Lines L₁ and L₂ are parallel. The two sides crossing them form a triangle. If the triangle's other interior angles are 55° and 65°, what is X?</p>
+
+  <div class="stage">
+    <img id="diagram" src="/diagram/1.png" alt="Geometry lesson diagram">
+    <div class="controls">
+      <button id="previous" disabled>← Previous</button>
+      <span id="progress">Step 1 of 5</span>
+      <button id="next">Next →</button>
+    </div>
+  </div>
+
+  <aside class="try-it">
+    <h2>Try it yourself</h2>
+    <label for="answer">X =</label>
+    <input id="answer" type="number" min="0" max="180" placeholder="degrees">
+    <button id="check">Check answer</button>
+    <p id="feedback" aria-live="polite"></p>
+  </aside>
+</section>
+<script src="{{ url_for('static', filename='lesson.js') }}"></script>
+{% endblock %}

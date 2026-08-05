@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: geometry-learning
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: geometry-learning
+  template:
+    metadata:
+      labels:
+        app: geometry-learning
+    spec:
+      containers:
+        - name: geometry-learning
+          image: image-registry.openshift-image-registry.svc:5000/PLACEHOLDER_NAMESPACE/geometry-learning:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /readyz, port: 8080}
+            initialDelaySeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthz, port: 8080}
+            initialDelaySeconds: 15
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: geometry-learning
+spec:
+  selector:
+    app: geometry-learning
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: geometry-learning
+spec:
+  to:
+    kind: Service
+    name: geometry-learning
+  port:
+    targetPort: 8080
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

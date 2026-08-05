@@ -1,0 +1,54 @@
+name: Test and deploy to OpenShift
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OpenShift CLI
+        run: |
+          curl -fsSL "$OPENSHIFT_CLIENT_URL" -o /tmp/oc.tar.gz
+          tar -xzf /tmp/oc.tar.gz -C /tmp oc
+          sudo install /tmp/oc /usr/local/bin/oc
+        env:
+          OPENSHIFT_CLIENT_URL: https://mirror.openshift.com/pub/openshift-v4/clients/ocp/stable/openshift-client-linux.tar.gz
+      - name: Log in
+        run: oc login "$OPENSHIFT_SERVER" --token="$OPENSHIFT_TOKEN" --insecure-skip-tls-verify=true
+        env:
+          OPENSHIFT_SERVER: ${{ secrets.OPENSHIFT_SERVER }}
+          OPENSHIFT_TOKEN: ${{ secrets.OPENSHIFT_TOKEN }}
+      - name: Build image in OpenShift
+        run: |
+          oc project "$OPENSHIFT_NAMESPACE"
+          oc get imagestream geometry-learning >/dev/null 2>&1 || oc create imagestream geometry-learning
+          oc get buildconfig geometry-learning >/dev/null 2>&1 || oc new-build --name=geometry-learning --binary --strategy=docker
+          oc start-build geometry-learning --from-dir=. --follow --wait
+        env:
+          OPENSHIFT_NAMESPACE: ${{ secrets.OPENSHIFT_NAMESPACE }}
+      - name: Deploy and show URL
+        run: |
+          sed "s/PLACEHOLDER_NAMESPACE/$OPENSHIFT_NAMESPACE/g" openshift/app.yaml | oc apply -f -
+          oc rollout status deployment/geometry-learning --timeout=180s
+          echo "Application URL: https://$(oc get route geometry-learning -o jsonpath='{.spec.host}')"
+        env:
+          OPENSHIFT_NAMESPACE: ${{ secrets.OPENSHIFT_NAMESPACE }}
